@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Event Ledger · Irham Shafi</title>
+<style>
+*{box-sizing:border-box}body{--ink:#084e85;margin:0;background:#f5f5f0;color:#162932;font:18px 'Segoe UI',sans-serif}main{max-width:1220px;margin:auto;padding:22px}
+header,nav,footer,aside,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}header{border-bottom:1px solid #ccd4d4;padding-bottom:16px}b{font-size:23px}i{display:inline-block;width:14px;height:21px;background:var(--ink);margin-right:16px;transform:skew(-20deg);box-shadow:6px 0 #94b8aa}small,footer,th{font:15px Consolas,monospace;color:#496068}
+h1{font-size:37px;letter-spacing:-1.2px;margin:16px 0}
+button{font:600 16px 'Segoe UI';color:#153137;background:white;border:1px solid #ced7d7;border-radius:8px;cursor:pointer;padding:10px 17px}
+button[aria-pressed=true],button:hover{background:var(--ink);color:white}nav{justify-content:flex-start;flex-wrap:wrap}
+aside{background:var(--ink);color:white;border-radius:14px;margin:17px 0;padding:18px 24px;justify-content:start;gap:26px}strong{font-size:31px;white-space:nowrap}aside div{border-left:1px solid #ffffff66;padding:5px 24px;line-height:1.5}
+section{background:white;border:1px solid #d1dadd;border-radius:13px;overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:13px 23px;border-bottom:1px solid #e6ebed}td:first-child{font-weight:600}th{background:#e9eeeb}td span{background:#e7ecee;color:#38495a;padding:4px 12px;font-size:16px;border-radius:6px;font-weight:600}.yes{background:#cef4df;color:#105840}.no{background:#ffe5cf;color:#91350c}
+footer{margin:14px 0}dialog{width:min(720px,95vw);border:none;padding:24px;border-radius:15px}textarea{width:100%;height:310px;font:16px Consolas}#error{color:#a32c19}
+@media(max-width:800px){header,footer,aside{flex-wrap:wrap}h1{font-size:28px}main{padding:12px}button{padding:9px}aside div{padding:0;border:none}.actions{flex-wrap:wrap}}
+</style>
+<main><header><b><i></i>Event Ledger</b><small>Radilink · Independent prototype</small><div class="actions"><button id="edit">Edit data</button><button id="save">Export JSON</button></div></header>
+<h1>Did one transfer count twice?</h1><nav></nav><aside aria-live="polite"><strong></strong><div></div></aside>
+<section><table><thead><tr><th>Event</th><th>Transfer</th><th>Notice</th><th>Disposition</th></tr></thead><tbody></tbody></table></section>
+<footer><span id="caption"></span><span>Irham Shafi · Local simulation</span></footer>
+<dialog><b>Edit the sample</b><p>Keep the same fields and types. Use fictional data. The scenario controls simulate changes to the supplied records.</p><textarea aria-label="Data"></textarea><p id="error"></p><div class="actions"><button id="cancel">Cancel</button><button id="reset">Restore sample</button><button id="apply">Apply</button></div></dialog></main>
+<script src="model.js"></script><script>
+const $=s=>document.querySelector(s),captions=["One completed transfer","Naive total","Deduplicate","Reject stale state","Guard transfer identity"];
+let data=sample,state=0,report;
+function render(stage){
+ const [metric,why,rows]=analyze(data,stage);
+ state=stage;report={scenario:captions[state],metric,why,columns:["Event","Transfer","Notice","Disposition"],rows};
+ $('strong').textContent=metric;$('aside div').textContent=why;
+ $('#caption').textContent=captions[state];
+ Array.from($('nav').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===state));
+ $('tbody').replaceChildren();
+ for(const row of rows){
+  const tr=$('tbody').insertRow();
+  row.forEach((v,i)=>{
+   const cell=tr.insertCell();
+   if(i<3)cell.textContent=v;
+   else{const mark=document.createElement('span');mark.textContent=v;mark.className=/^(Pass|Match|Ready|Counted|#1 )/.test(v)?'yes':/^(Unchecked|Processing|#)/.test(v)?'':'no';cell.append(mark)}
+  });
+ }
+}
+["Baseline","Replay notice","Enable checks","Late update","New event ID"].forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.id='s'+i;b.onclick=()=>render(i);$('nav').append(b)});
+$('#edit').onclick=()=>{$('textarea').value=JSON.stringify(data,null,2);$('#error').textContent='';$('dialog').showModal()};
+$('#cancel').onclick=()=>$('dialog').close();
+$('#reset').onclick=()=>{$('textarea').value=JSON.stringify(sample,null,2)};
+$('#apply').onclick=()=>{try{
+ const next=JSON.parse($('textarea').value);
+ if(!valid(next))throw Error();
+ analyze(next,state);data=next;render(state);$('dialog').close()
+}catch{$('#error').textContent='Invalid input. Check the example and the README.'}};
+$('#save').onclick=()=>{
+ const a=document.createElement('a');a.download='event-ledger-lab.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+};
+render(0);
+</script></html>
